@@ -87,6 +87,11 @@
 						<div class="entry">
 							<div class="line">
 								<strong>{entry.expense.description}</strong>
+								{#if entry.expense.gift_for}
+									<span class="gift" title="Cadeau pour {entry.expense.gift_for}">
+										🎁 {entry.expense.gift_for}
+									</span>
+								{/if}
 								<span class="spacer"></span>
 								<span class="amount credit">
 									{formatCents(entry.expense.amount_group_cents, currency)}
@@ -179,6 +184,16 @@
 		padding: 0 0.5rem;
 		margin-left: 0.25rem;
 		font-size: 0.75rem;
+		white-space: nowrap;
+	}
+	.gift {
+		display: inline-block;
+		background: var(--accent-soft);
+		color: var(--accent);
+		border-radius: 999px;
+		padding: 0 0.55rem;
+		font-size: 0.75rem;
+		font-weight: 600;
 		white-space: nowrap;
 	}
 	.avatar.settle {

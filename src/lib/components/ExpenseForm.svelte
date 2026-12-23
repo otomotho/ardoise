@@ -18,6 +18,7 @@
 	let currency = $state(group.currency);
 	let exchangeRate = $state('');
 	let paidBy = $state(auth.user?.id ?? '');
+	let giftFor = $state('');
 	let date = $state(new Date().toISOString().slice(0, 10));
 	// svelte-ignore state_referenced_locally
 	// Initialisation volontaire : tous les membres sont participants par défaut.
@@ -54,6 +55,7 @@
 		currency = group.currency;
 		exchangeRate = '';
 		paidBy = auth.user?.id ?? '';
+		giftFor = '';
 		date = new Date().toISOString().slice(0, 10);
 		participants = members.map((m) => m.id);
 		splitMode = 'equal';
@@ -95,6 +97,7 @@
 				exchange_rate: rate,
 				amount_group_cents: amountGroupCents,
 				paid_by: paidBy,
+				gift_for: giftFor.trim(),
 				date: new Date(date + 'T12:00:00').toISOString(),
 				split_mode: splitMode,
 				created_by: auth.user.id
@@ -185,6 +188,20 @@
 							<option value={m.id}>{memberName(m)}</option>
 						{/each}
 					</select>
+				</div>
+				<div class="field">
+					<label for="exp-gift-for">Cadeau pour (optionnel)</label>
+					<input
+						id="exp-gift-for"
+						list="exp-gift-suggestions"
+						placeholder="Maman, Mamie…"
+						bind:value={giftFor}
+					/>
+					<datalist id="exp-gift-suggestions">
+						{#each members as m (m.id)}
+							<option value={memberName(m)}></option>
+						{/each}
+					</datalist>
 				</div>
 			</div>
 

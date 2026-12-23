@@ -259,22 +259,27 @@ async function main(): Promise<void> {
 	assert(malloryCreate.status === 400, 'AC6 : création de dépense refusée');
 
 	// AC3 : dépense créée par alice, parts par alice.
-	const expense = await api<{ id: string }>('/api/collections/expenses/records', {
-		token: alice.token,
-		body: {
-			group: groupId,
-			description: 'Restaurant',
-			amount_cents: 2550,
-			currency: 'EUR',
-			exchange_rate: 1,
-			amount_group_cents: 2550,
-			paid_by: alice.record.id,
-			date: new Date().toISOString(),
-			split_mode: 'equal',
-			created_by: alice.record.id
+	const expense = await api<{ id: string; gift_for?: string }>(
+		'/api/collections/expenses/records',
+		{
+			token: alice.token,
+			body: {
+				group: groupId,
+				description: 'Restaurant',
+				amount_cents: 2550,
+				currency: 'EUR',
+				exchange_rate: 1,
+				amount_group_cents: 2550,
+				paid_by: alice.record.id,
+				date: new Date().toISOString(),
+				split_mode: 'equal',
+				gift_for: 'Maman',
+				created_by: alice.record.id
+			}
 		}
-	});
+	);
 	assert(expense.status === 200, 'AC3 : dépense créée');
+	assert(expense.data.gift_for === 'Maman', 'AC3 : destinataire du cadeau enregistré');
 	const share = await api('/api/collections/expense_shares/records', {
 		token: alice.token,
 		body: { expense: expense.data.id, user: bob.record.id, share_cents: 1275 }

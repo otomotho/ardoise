@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import GiftRecap from '#lib/components/GiftRecap.svelte';
 	import SplitBars from '#lib/components/SplitBars.svelte';
 	import { auth, initAuth } from '#lib/auth.svelte.ts';
 	import { balanceBreakdown, type BalanceDetail } from '#lib/balances.ts';
@@ -245,12 +246,39 @@
 					</li>
 				{/each}
 			</ol>
+			{#if data.settlements.length > 0}
+				<div class="settled">
+					<h3>Déjà remboursé</h3>
+					<ul>
+						{#each data.settlements as settlement (settlement.id)}
+							<li>
+								<Avatar user={members.find((m) => m.id === settlement.from)} size="sm" />
+								<span>{memberName(members.find((m) => m.id === settlement.from))}</span>
+								<span class="arrow">→</span>
+								<Avatar user={members.find((m) => m.id === settlement.to)} size="sm" />
+								<span>{memberName(members.find((m) => m.id === settlement.to))}</span>
+								<s class="amount">
+									{formatCents(settlement.amount_cents, group.currency)}
+								</s>
+								<span class="date muted small">
+									{new Date(settlement.date).toLocaleDateString('fr-FR', {
+										day: 'numeric',
+										month: 'short'
+									})}
+								</span>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
 			<p class="muted small">
 				Méthode : les plus gros débiteurs remboursent d'abord les plus gros créanciers. Cette
 				méthode donne une solution compacte, pas forcément la plus courte mathématiquement possible.
 			</p>
 		{/if}
 	</section>
+
+	<GiftRecap expenses={data.expenses} shares={data.shares} {members} currency={group.currency} />
 
 	<section class="card">
 		<h2>Dépenses</h2>
@@ -440,5 +468,38 @@
 	}
 	.nowrap {
 		white-space: nowrap;
+	}
+	.settled {
+		margin-top: 0.75rem;
+		border-top: 1px dashed var(--border);
+		padding-top: 0.6rem;
+		opacity: 0.75;
+	}
+	.settled h3 {
+		font-size: 0.72rem;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--muted);
+		margin: 0 0 0.35rem;
+	}
+	.settled ul {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: grid;
+		gap: 0.3rem;
+	}
+	.settled li {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-size: 0.85rem;
+		flex-wrap: wrap;
+	}
+	.amount {
+		font-variant-numeric: tabular-nums;
+	}
+	.arrow {
+		color: var(--muted);
 	}
 </style>

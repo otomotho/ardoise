@@ -28,6 +28,7 @@ export interface Expense {
 	date: string;
 	split_mode: 'equal' | 'custom';
 	created_by: string;
+	gift_for?: string;
 	expand?: { paid_by?: User };
 }
 
