@@ -8,7 +8,7 @@
 	let { group, members, oncreated }: { group: Group; members: User[]; oncreated: () => void } =
 		$props();
 
-	const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'MAD', 'SEK', 'NOK', 'PLN'];
+	import { SUPPORTED_CURRENCIES as CURRENCIES } from '#lib/currency.ts';
 
 	let open = $state(false);
 	let description = $state('');

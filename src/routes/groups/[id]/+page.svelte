@@ -9,36 +9,29 @@
 	import TransferList from '#lib/components/TransferList.svelte';
 	import { auth, initAuth } from '#lib/auth.svelte.ts';
 	import { computeBalances } from '#lib/balances.ts';
+	import { loadGroupData, toLedger, type GroupData } from '#lib/group-data.ts';
+	import { formatCents } from '#lib/money.ts';
 	import { initials, memberName, pb } from '#lib/pocketbase.ts';
 	import { simplifyDebts, type Transfer } from '#lib/simplify.ts';
-	import type { Expense, ExpenseShare, Group, Settlement, User } from '#lib/types.ts';
+	import type { User } from '#lib/types.ts';
 
-	let group = $state<Group | null>(null);
-	let expenses = $state<Expense[]>([]);
-	let shares = $state<ExpenseShare[]>([]);
-	let settlements = $state<Settlement[]>([]);
+	let data = $state<GroupData | null>(null);
 	let error = $state('');
 	let copied = $state(false);
 
 	const groupId = $derived(page.params.id ?? '');
+	const group = $derived(data?.group ?? null);
 	const members = $derived<User[]>(group?.expand?.members ?? []);
 	const balances = $derived(
-		computeBalances({
-			expenses: expenses.map((e) => ({
-				paidBy: e.paid_by,
-				amountGroupCents: e.amount_group_cents,
-				shares: shares
-					.filter((s) => s.expense === e.id)
-					.map((s) => ({ userId: s.user, shareCents: s.share_cents }))
-			})),
-			settlements: settlements.map((s) => ({
-				from: s.from,
-				to: s.to,
-				amountCents: s.amount_cents
-			}))
-		})
+		computeBalances(data ? toLedger(data) : { expenses: [], settlements: [] })
 	);
 	const transfers = $derived(simplifyDebts(balances));
+	const totals = $derived({
+		spent: (data?.expenses ?? []).reduce((sum, e) => sum + e.amount_group_cents, 0),
+		expenses: data?.expenses.length ?? 0,
+		reimbursed: (data?.settlements ?? []).reduce((sum, s) => sum + s.amount_cents, 0),
+		settlements: data?.settlements.length ?? 0
+	});
 	const inviteUrl = $derived(
 		typeof location !== 'undefined' && group ? `${location.origin}/join/${group.invite_code}` : ''
 	);
@@ -56,21 +49,7 @@
 	async function load() {
 		error = '';
 		try {
-			const id = groupId;
-			group = await pb.collection('groups').getOne<Group>(id, { expand: 'members' });
-			[expenses, shares, settlements] = await Promise.all([
-				pb.collection('expenses').getFullList<Expense>({
-					filter: pb.filter('group = {:id}', { id }),
-					sort: '-date'
-				}),
-				pb.collection('expense_shares').getFullList<ExpenseShare>({
-					filter: pb.filter('expense.group = {:id}', { id })
-				}),
-				pb.collection('settlements').getFullList<Settlement>({
-					filter: pb.filter('group = {:id}', { id }),
-					sort: '-date'
-				})
-			]);
+			data = await loadGroupData(groupId);
 		} catch {
 			error = 'Groupe introuvable ou accès refusé.';
 		}
@@ -108,7 +87,7 @@
 {#if error}
 	<p class="error">{error}</p>
 	<a class="btn secondary" href={resolve('/groups')}>Retour aux groupes</a>
-{:else if !group}
+{:else if !group || !data}
 	<p class="muted">Chargement…</p>
 {:else}
 	<header class="group-head">
@@ -116,6 +95,10 @@
 			<a class="btn ghost back" href={resolve('/groups')}>←</a>
 			<h1>{group.name}</h1>
 			<span class="pill">{group.currency}</span>
+			<span class="spacer"></span>
+			<a class="btn secondary small-btn" href={resolve('/groups/[id]/details', { id: group.id })}>
+				Détail des comptes →
+			</a>
 		</div>
 		<div class="row invite">
 			<span class="muted small">Code d'invitation :</span>
@@ -126,21 +109,38 @@
 		</div>
 		<div class="row members">
 			{#each members as member (member.id)}
-				<span class="avatar" title={memberName(member)}>
-					{initials(member)}
-				</span>
+				<span class="avatar" title={memberName(member)}>{initials(member)}</span>
 			{/each}
 			<span class="muted small">{members.length} membre{members.length > 1 ? 's' : ''}</span>
 		</div>
 	</header>
 
+	<div class="stats">
+		<div class="stat">
+			<span class="stat-label">Total dépensé</span>
+			<span class="stat-value">{formatCents(totals.spent, group.currency)}</span>
+		</div>
+		<div class="stat">
+			<span class="stat-label">Dépenses</span>
+			<span class="stat-value">{totals.expenses}</span>
+		</div>
+		<div class="stat">
+			<span class="stat-label">Remboursé</span>
+			<span class="stat-value">{formatCents(totals.reimbursed, group.currency)}</span>
+		</div>
+		<div class="stat">
+			<span class="stat-label">Remboursements</span>
+			<span class="stat-value">{totals.settlements}</span>
+		</div>
+	</div>
+
 	<div class="panels">
 		<div class="stack">
 			<ExpenseForm {group} {members} oncreated={load} />
 			<HistoryList
-				{expenses}
-				{shares}
-				{settlements}
+				expenses={data.expenses}
+				shares={data.shares}
+				settlements={data.settlements}
 				{members}
 				currency={group.currency}
 				currentUserId={auth.user?.id ?? ''}
@@ -157,7 +157,7 @@
 
 <style>
 	.group-head {
-		margin-bottom: 1.25rem;
+		margin-bottom: 1rem;
 	}
 	.back {
 		padding: 0.2rem 0.6rem;
@@ -171,6 +171,37 @@
 	}
 	.members {
 		gap: 0.4rem;
+	}
+	.stats {
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+		gap: 1px;
+		background: var(--border);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		overflow: hidden;
+		margin-bottom: 1rem;
+	}
+	@media (min-width: 640px) {
+		.stats {
+			grid-template-columns: repeat(4, 1fr);
+		}
+	}
+	.stat {
+		background: var(--surface);
+		padding: 0.6rem 0.9rem;
+		display: grid;
+		gap: 0.1rem;
+	}
+	.stat-label {
+		font-size: 0.75rem;
+		color: var(--muted);
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+	}
+	.stat-value {
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
 	}
 	.panels {
 		display: grid;

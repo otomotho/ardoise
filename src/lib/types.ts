@@ -11,8 +11,8 @@ export interface Group {
 	members: string[];
 	currency: string;
 	invite_code: string;
-	created: string;
-	updated: string;
+	created?: string;
+	updated?: string;
 	expand?: { members?: User[] };
 }
 

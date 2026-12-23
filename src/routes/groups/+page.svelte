@@ -6,7 +6,7 @@
 	import { generateInviteCode, initials, memberName, pb } from '#lib/pocketbase.ts';
 	import type { Group } from '#lib/types.ts';
 
-	const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'JPY', 'MAD', 'TND', 'SEK', 'NOK', 'PLN'];
+	import { SUPPORTED_CURRENCIES as CURRENCIES } from '#lib/currency.ts';
 
 	let groups = $state<Group[]>([]);
 	let loading = $state(true);
@@ -31,8 +31,9 @@
 			groups = await pb.collection('groups').getFullList<Group>({
 				expand: 'members'
 			});
-			groups.sort((a, b) => b.created.localeCompare(a.created));
-		} catch {
+			groups.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+		} catch (err) {
+			console.error(err);
 			error = 'Impossible de charger les groupes.';
 		} finally {
 			loading = false;

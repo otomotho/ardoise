@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeBalances, type Ledger } from './balances';
+import { balanceBreakdown, computeBalances, type Ledger } from './balances';
 
 const empty: Ledger = { expenses: [], settlements: [] };
 
@@ -68,5 +68,39 @@ describe('computeBalances', () => {
 			settlements: [{ from: 'b', to: 'c', amountCents: 10 }]
 		});
 		expect([...balances.values()].reduce((a, b) => a + b, 0)).toBe(0);
+	});
+});
+
+describe('balanceBreakdown', () => {
+	it('détaille payé, part, versé et reçu pour chaque membre', () => {
+		const details = balanceBreakdown({
+			expenses: [
+				{
+					paidBy: 'a',
+					amountGroupCents: 100,
+					shares: [
+						{ userId: 'a', shareCents: 30 },
+						{ userId: 'b', shareCents: 70 }
+					]
+				}
+			],
+			settlements: [{ from: 'b', to: 'a', amountCents: 70 }]
+		});
+		expect(details.get('a')).toEqual({
+			userId: 'a',
+			paidCents: 100,
+			shareCents: 30,
+			sentCents: 0,
+			receivedCents: 70,
+			netCents: 0
+		});
+		expect(details.get('b')).toEqual({
+			userId: 'b',
+			paidCents: 0,
+			shareCents: 70,
+			sentCents: 70,
+			receivedCents: 0,
+			netCents: 0
+		});
 	});
 });
