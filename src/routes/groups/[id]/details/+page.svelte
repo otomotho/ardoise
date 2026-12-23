@@ -10,7 +10,7 @@
 	import { balanceBreakdown, type BalanceDetail } from '#lib/balances.ts';
 	import { loadGroupData, toLedger, type GroupData } from '#lib/group-data.ts';
 	import { formatCents } from '#lib/money.ts';
-	import { initials, memberName } from '#lib/pocketbase.ts';
+	import { initials, memberName, pb } from '#lib/pocketbase.ts';
 	import { explainSimplification } from '#lib/simplify.ts';
 	import type { User } from '#lib/types.ts';
 
@@ -61,12 +61,40 @@
 			void goto(resolve('/login') + '?redirect=' + encodeURIComponent('/groups/' + groupId));
 			return;
 		}
+		await load();
+	});
+
+	async function load() {
 		try {
 			data = await loadGroupData(groupId);
+			error = '';
 		} catch {
 			error = 'Groupe introuvable ou accès refusé.';
 		}
-	});
+	}
+
+	/** Enregistre les remboursements d'une part, liés au cadeau concerné. */
+	async function reimburse(
+		entries: { expenseId: string; debtor: string; creditor: string; amountCents: number }[]
+	) {
+		if (!group) return;
+		try {
+			for (const entry of entries) {
+				await pb.collection('settlements').create({
+					group: group.id,
+					from: entry.debtor,
+					to: entry.creditor,
+					amount_cents: entry.amountCents,
+					date: new Date().toISOString(),
+					expense: entry.expenseId,
+					note: 'Remboursement cadeau'
+				});
+			}
+			await load();
+		} catch {
+			alert("Impossible d'enregistrer le remboursement.");
+		}
+	}
 
 	function signed(cents: number, currency: string): string {
 		const formatted = formatCents(Math.abs(cents), currency);
@@ -259,6 +287,7 @@
 		settlements={data.settlements}
 		{members}
 		currency={group.currency}
+		onreimburse={reimburse}
 	/>
 
 	<section class="card">

@@ -42,6 +42,21 @@ describe('allocateSettlements', () => {
 		expect([...covered.values()].reduce((a, b) => a + b, 0)).toBe(7000 + 1000);
 	});
 
+	it('affecte en priorité la dépense indiquée sur le remboursement', () => {
+		const covered = allocateSettlements(expenses, shares, [
+			{
+				id: 's1',
+				from: 'frere',
+				to: 'soeur',
+				amountCents: 1500,
+				date: '2026-12-10',
+				expenseId: 'e3'
+			}
+		]);
+		expect(covered.get('e3:frere')).toBe(1000);
+		expect(covered.get('e1:frere')).toBeUndefined();
+	});
+
 	it('ne couvre rien pour un remboursement sans dette associée', () => {
 		const covered = allocateSettlements(expenses, shares, [
 			{ id: 's1', from: 'thomas', to: 'frere', amountCents: 1000, date: '2026-12-10' }

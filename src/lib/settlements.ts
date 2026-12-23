@@ -16,6 +16,8 @@ export interface SettlementRef {
 	to: string;
 	amountCents: number;
 	date: string;
+	/** Si défini, le remboursement est affecté en priorité à cette dépense. */
+	expenseId?: string;
 }
 
 /**
@@ -52,6 +54,7 @@ export function allocateSettlements(
 		let amount = settlement.amountCents;
 		for (let i = 0; i < debts.length && amount > 0; i++) {
 			const debt = debts[i];
+			if (settlement.expenseId && debt.expenseId !== settlement.expenseId) continue;
 			if (debt.debtor !== settlement.from || debt.creditor !== settlement.to) continue;
 			if (remaining[i] <= 0) continue;
 			const take = Math.min(remaining[i], amount);

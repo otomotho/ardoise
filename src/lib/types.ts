@@ -47,5 +47,6 @@ export interface Settlement {
 	amount_cents: number;
 	date: string;
 	note?: string;
+	expense?: string;
 	expand?: { from?: User; to?: User };
 }

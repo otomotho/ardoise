@@ -11,13 +11,17 @@
 		shares,
 		settlements = [],
 		members,
-		currency
+		currency,
+		onreimburse
 	}: {
 		expenses: Expense[];
 		shares: ExpenseShare[];
 		settlements?: Settlement[];
 		members: User[];
 		currency: string;
+		onreimburse?: (
+			entries: { expenseId: string; debtor: string; creditor: string; amountCents: number }[]
+		) => void;
 	} = $props();
 
 	const byId = $derived(new Map(members.map((m) => [m.id, m])));
@@ -32,7 +36,8 @@
 				from: s.from,
 				to: s.to,
 				amountCents: s.amount_cents,
-				date: s.date
+				date: s.date,
+				expenseId: s.expense
 			}))
 		)
 	);
@@ -42,7 +47,12 @@
 		isOther: boolean;
 		totalCents: number;
 		expenses: Expense[];
-		shares: { userId: string; cents: number; settled: boolean }[];
+		shares: {
+			userId: string;
+			cents: number;
+			settled: boolean;
+			remaining: { expenseId: string; debtor: string; creditor: string; amountCents: number }[];
+		}[];
 		maxShareCents: number;
 	}
 
@@ -54,19 +64,33 @@
 				expenses: Expense[];
 				shares: Record<string, number>;
 				covered: Record<string, number>;
+				remaining: Record<
+					string,
+					{ expenseId: string; debtor: string; creditor: string; amountCents: number }[]
+				>;
 			}
 		> = {};
 		for (const expense of expenses) {
 			const label = expense.gift_for?.trim() || 'Hors cadeaux';
-			map[label] ??= { totalCents: 0, expenses: [], shares: {}, covered: {} };
+			map[label] ??= { totalCents: 0, expenses: [], shares: {}, covered: {}, remaining: {} };
 			const group = map[label];
 			group.totalCents += expense.amount_group_cents;
 			group.expenses.push(expense);
 			for (const share of shares) {
 				if (share.expense !== expense.id) continue;
 				group.shares[share.user] = (group.shares[share.user] ?? 0) + share.share_cents;
-				group.covered[share.user] =
-					(group.covered[share.user] ?? 0) + (coverage.get(`${expense.id}:${share.user}`) ?? 0);
+				const covered = coverage.get(`${expense.id}:${share.user}`) ?? 0;
+				group.covered[share.user] = (group.covered[share.user] ?? 0) + covered;
+				const remaining = share.share_cents - covered;
+				if (remaining > 0 && expense.paid_by !== share.user) {
+					group.remaining[share.user] ??= [];
+					group.remaining[share.user].push({
+						debtor: share.user,
+						expenseId: expense.id,
+						creditor: expense.paid_by,
+						amountCents: remaining
+					});
+				}
 			}
 		}
 		return Object.entries(map)
@@ -76,7 +100,8 @@
 					.map(([userId, cents]) => ({
 						userId,
 						cents,
-						settled: cents > 0 && (group.covered[userId] ?? 0) >= cents
+						settled: cents > 0 && (group.covered[userId] ?? 0) >= cents,
+						remaining: group.remaining[userId] ?? []
 					}));
 				return {
 					label,
@@ -139,6 +164,18 @@
 									></span>
 								</span>
 								<span class="num">{formatCents(share.cents, currency)}</span>
+								{#if !share.settled && share.remaining.length > 0 && onreimburse}
+									<button
+										class="mini"
+										title="Enregistrer le remboursement de cette part"
+										aria-label="Rembourser la part de {memberName(byId.get(share.userId))}"
+										onclick={() => onreimburse(share.remaining)}
+									>
+										✓
+									</button>
+								{:else}
+									<span class="mini-space"></span>
+								{/if}
 							</div>
 						{/each}
 					</div>
@@ -241,10 +278,32 @@
 	}
 	.share {
 		display: grid;
-		grid-template-columns: auto 1fr 72px auto;
+		grid-template-columns: auto 1fr 72px auto 1.5rem;
 		align-items: center;
 		gap: 0.4rem;
 		font-size: 0.8rem;
+	}
+	.mini {
+		width: 1.4rem;
+		height: 1.4rem;
+		border-radius: 50%;
+		border: 1px solid var(--border);
+		background: var(--surface);
+		color: var(--accent);
+		font-size: 0.7rem;
+		font-weight: 700;
+		cursor: pointer;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0;
+	}
+	.mini:hover {
+		background: var(--accent);
+		color: #fff;
+	}
+	.mini-space {
+		width: 1.4rem;
 	}
 	.share.settled {
 		opacity: 0.5;
