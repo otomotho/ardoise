@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allocateSettlements } from './settlements';
+import { allocateSettlements, allocateSettlementDetails } from './settlements';
 
 const expenses = [
 	{ id: 'e1', paidBy: 'soeur', date: '2026-12-01' },
@@ -62,5 +62,15 @@ describe('allocateSettlements', () => {
 			{ id: 's1', from: 'thomas', to: 'frere', amountCents: 1000, date: '2026-12-10' }
 		]);
 		expect(covered.size).toBe(0);
+	});
+
+	it('détaille les allocations par remboursement', () => {
+		const allocations = allocateSettlementDetails(expenses, shares, [
+			{ id: 's1', from: 'frere', to: 'soeur', amountCents: 7500, date: '2026-12-10' }
+		]);
+		expect(allocations).toEqual([
+			{ settlementId: 's1', expenseId: 'e1', userId: 'frere', cents: 7000 },
+			{ settlementId: 's1', expenseId: 'e3', userId: 'frere', cents: 500 }
+		]);
 	});
 });

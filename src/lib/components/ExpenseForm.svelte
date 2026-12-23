@@ -2,11 +2,22 @@
 	import { auth } from '#lib/auth.svelte.ts';
 	import { convertCents, formatCents, splitEqual, toCents } from '#lib/money.ts';
 	import { generateId, memberName, pb } from '#lib/pocketbase.ts';
-	import type { Group, User } from '#lib/types.ts';
+	import type { Expense, ExpenseShare, Group, User } from '#lib/types.ts';
 	import { validateExpense } from '#lib/validation.ts';
 
-	let { group, members, oncreated }: { group: Group; members: User[]; oncreated: () => void } =
-		$props();
+	let {
+		group,
+		members,
+		editing = null,
+		oncreated,
+		onfinished
+	}: {
+		group: Group;
+		members: User[];
+		editing?: { expense: Expense; shares: ExpenseShare[] } | null;
+		oncreated: () => void;
+		onfinished?: () => void;
+	} = $props();
 
 	import { SUPPORTED_CURRENCIES as CURRENCIES } from '#lib/currency.ts';
 
@@ -63,6 +74,37 @@
 		errors = [];
 	}
 
+	function cancel() {
+		open = false;
+		reset();
+		onfinished?.();
+	}
+
+	// Pré-remplit le formulaire quand une dépense à modifier est fournie.
+	$effect(() => {
+		if (!editing) return;
+		const { expense, shares } = editing;
+		description = expense.description;
+		amount = (expense.amount_cents / 100).toFixed(2).replace('.', ',');
+		currency = expense.currency;
+		exchangeRate = expense.currency === group.currency ? '' : String(expense.exchange_rate);
+		paidBy = expense.paid_by;
+		giftFor = expense.gift_for ?? '';
+		date = expense.date.slice(0, 10);
+		participants = shares.map((s) => s.user);
+		splitMode = expense.split_mode;
+		customShares = Object.fromEntries(
+			shares.map((s) => [s.user, (s.share_cents / 100).toFixed(2).replace('.', ',')])
+		);
+		errors = [];
+		open = true;
+		requestAnimationFrame(() => {
+			document
+				.getElementById('expense-form')
+				?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		});
+	});
+
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		errors = [];
@@ -85,24 +127,27 @@
 		if (currency !== group.currency && rate <= 0) errors.push('Taux de change invalide.');
 		if (errors.length) return;
 
+		const payload = {
+			description: description.trim(),
+			amount_cents: amountCents,
+			currency,
+			exchange_rate: rate,
+			amount_group_cents: amountGroupCents,
+			paid_by: paidBy,
+			gift_for: giftFor.trim(),
+			date: new Date(date + 'T12:00:00').toISOString(),
+			split_mode: splitMode
+		};
+
 		saving = true;
-		const expenseId = generateId();
 		try {
-			await pb.collection('expenses').create({
-				id: expenseId,
-				group: group.id,
-				description: description.trim(),
-				amount_cents: amountCents,
-				currency,
-				exchange_rate: rate,
-				amount_group_cents: amountGroupCents,
-				paid_by: paidBy,
-				gift_for: giftFor.trim(),
-				date: new Date(date + 'T12:00:00').toISOString(),
-				split_mode: splitMode,
-				created_by: auth.user.id
-			});
-			try {
+			if (editing) {
+				const expenseId = editing.expense.id;
+				await pb.collection('expenses').update(expenseId, payload);
+				const oldShares = await pb.collection('expense_shares').getFullList<ExpenseShare>({
+					filter: pb.filter('expense = {:id}', { id: expenseId })
+				});
+				for (const share of oldShares) await pb.collection('expense_shares').delete(share.id);
 				for (const [userId, shareCents] of Object.entries(shares)) {
 					await pb.collection('expense_shares').create({
 						expense: expenseId,
@@ -110,17 +155,37 @@
 						share_cents: shareCents
 					});
 				}
-			} catch (shareError) {
-				// Nettoyage : pas de dépense orpheline sans parts.
-				await pb
-					.collection('expenses')
-					.delete(expenseId)
-					.catch(() => undefined);
-				throw shareError;
+				reset();
+				open = false;
+				onfinished?.();
+			} else {
+				const expenseId = generateId();
+				await pb.collection('expenses').create({
+					id: expenseId,
+					group: group.id,
+					created_by: auth.user.id,
+					...payload
+				});
+				try {
+					for (const [userId, shareCents] of Object.entries(shares)) {
+						await pb.collection('expense_shares').create({
+							expense: expenseId,
+							user: userId,
+							share_cents: shareCents
+						});
+					}
+				} catch (shareError) {
+					// Nettoyage : pas de dépense orpheline sans parts.
+					await pb
+						.collection('expenses')
+						.delete(expenseId)
+						.catch(() => undefined);
+					throw shareError;
+				}
+				reset();
+				open = false;
+				oncreated();
 			}
-			reset();
-			open = false;
-			oncreated();
 		} catch {
 			errors = ["Impossible d'enregistrer la dépense."];
 		} finally {
@@ -129,17 +194,20 @@
 	}
 </script>
 
-<section class="card">
+<section class="card" id="expense-form">
 	<div class="row">
 		<h2 class="h2">Dépenses</h2>
 		<span class="spacer"></span>
-		<button class="btn" onclick={() => (open = !open)}>
+		<button class="btn" onclick={() => (open ? cancel() : (open = true))}>
 			{open ? 'Fermer' : 'Ajouter une dépense'}
 		</button>
 	</div>
 
 	{#if open}
 		<form onsubmit={submit} class="form">
+			{#if editing}
+				<p class="pill editing">Modification de « {editing.expense.description} »</p>
+			{/if}
 			<div class="two">
 				<div class="field">
 					<label for="exp-desc">Libellé</label>
@@ -267,9 +335,7 @@
 				<button class="btn" type="submit" disabled={saving}>
 					{saving ? 'Enregistrement…' : 'Enregistrer la dépense'}
 				</button>
-				<button type="button" class="btn secondary" onclick={() => (open = false)}>
-					Annuler
-				</button>
+				<button type="button" class="btn secondary" onclick={cancel}>Annuler</button>
 			</div>
 		</form>
 	{/if}
@@ -279,6 +345,9 @@
 	.h2 {
 		font-size: 1.05rem;
 		margin: 0;
+	}
+	.editing {
+		margin-bottom: 0.75rem;
 	}
 	.form {
 		margin-top: 1rem;

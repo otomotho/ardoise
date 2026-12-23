@@ -14,9 +14,10 @@
 	import { formatCents } from '#lib/money.ts';
 	import { pb } from '#lib/pocketbase.ts';
 	import { simplifyDebts, type Transfer } from '#lib/simplify.ts';
-	import type { User } from '#lib/types.ts';
+	import type { Expense, ExpenseShare, User } from '#lib/types.ts';
 
 	let data = $state<GroupData | null>(null);
+	let editing = $state<{ expense: Expense; shares: ExpenseShare[] } | null>(null);
 	let error = $state('');
 	let copied = $state(false);
 
@@ -82,6 +83,18 @@
 		await navigator.clipboard.writeText(inviteUrl);
 		copied = true;
 		setTimeout(() => (copied = false), 1500);
+	}
+
+	function startEdit(expense: Expense) {
+		editing = {
+			expense,
+			shares: (data?.shares ?? []).filter((share) => share.expense === expense.id)
+		};
+	}
+
+	function finishEdit() {
+		editing = null;
+		void load();
 	}
 </script>
 
@@ -160,7 +173,7 @@
 
 	<div class="panels">
 		<div class="stack">
-			<ExpenseForm {group} {members} oncreated={load} />
+			<ExpenseForm {group} {members} {editing} oncreated={load} onfinished={finishEdit} />
 			<HistoryList
 				expenses={data.expenses}
 				shares={data.shares}
@@ -170,6 +183,7 @@
 				currentUserId={auth.user?.id ?? ''}
 				ownerId={group.owner}
 				onchanged={load}
+				onedit={startEdit}
 			/>
 		</div>
 		<div class="stack">

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { formatCents } from '#lib/money.ts';
 	import { memberName } from '#lib/pocketbase.ts';
-	import { allocateSettlements } from '#lib/settlements.ts';
+	import { allocateSettlementDetails } from '#lib/settlements.ts';
 	import type { Expense, ExpenseShare, Settlement, User } from '#lib/types.ts';
 	import { memberColor } from '#lib/ui.ts';
 	import Avatar from './Avatar.svelte';
@@ -12,7 +12,8 @@
 		settlements = [],
 		members,
 		currency,
-		onreimburse
+		onreimburse,
+		onunreimburse
 	}: {
 		expenses: Expense[];
 		shares: ExpenseShare[];
@@ -22,13 +23,15 @@
 		onreimburse?: (
 			entries: { expenseId: string; debtor: string; creditor: string; amountCents: number }[]
 		) => void;
+		onunreimburse?: (settlementIds: string[]) => void;
 	} = $props();
 
 	const byId = $derived(new Map(members.map((m) => [m.id, m])));
 
 	/** Remboursements déjà alloués aux dettes réelles, par `${expenseId}:${userId}`. */
-	const coverage = $derived(
-		allocateSettlements(
+	/** Allocations détaillées des remboursements déjà faits vers les dettes réelles. */
+	const allocations = $derived(
+		allocateSettlementDetails(
 			expenses.map((e) => ({ id: e.id, paidBy: e.paid_by, date: e.date })),
 			shares.map((s) => ({ expenseId: s.expense, userId: s.user, shareCents: s.share_cents })),
 			settlements.map((s) => ({
@@ -41,6 +44,14 @@
 			}))
 		)
 	);
+	const coverage = $derived.by(() => {
+		const covered: Record<string, number> = {};
+		for (const allocation of allocations) {
+			const key = `${allocation.expenseId}:${allocation.userId}`;
+			covered[key] = (covered[key] ?? 0) + allocation.cents;
+		}
+		return covered;
+	});
 
 	interface GiftGroup {
 		label: string;
@@ -51,6 +62,7 @@
 			userId: string;
 			cents: number;
 			settled: boolean;
+			settlementIds: string[];
 			remaining: { expenseId: string; debtor: string; creditor: string; amountCents: number }[];
 		}[];
 		maxShareCents: number;
@@ -68,18 +80,26 @@
 					string,
 					{ expenseId: string; debtor: string; creditor: string; amountCents: number }[]
 				>;
+				settlementIds: Record<string, string[]>;
 			}
 		> = {};
 		for (const expense of expenses) {
 			const label = expense.gift_for?.trim() || 'Hors cadeaux';
-			map[label] ??= { totalCents: 0, expenses: [], shares: {}, covered: {}, remaining: {} };
+			map[label] ??= {
+				totalCents: 0,
+				expenses: [],
+				shares: {},
+				covered: {},
+				remaining: {},
+				settlementIds: {}
+			};
 			const group = map[label];
 			group.totalCents += expense.amount_group_cents;
 			group.expenses.push(expense);
 			for (const share of shares) {
 				if (share.expense !== expense.id) continue;
 				group.shares[share.user] = (group.shares[share.user] ?? 0) + share.share_cents;
-				const covered = coverage.get(`${expense.id}:${share.user}`) ?? 0;
+				const covered = coverage[`${expense.id}:${share.user}`] ?? 0;
 				group.covered[share.user] = (group.covered[share.user] ?? 0) + covered;
 				const remaining = share.share_cents - covered;
 				if (remaining > 0 && expense.paid_by !== share.user) {
@@ -91,6 +111,14 @@
 						amountCents: remaining
 					});
 				}
+				const related = allocations
+					.filter((a) => a.expenseId === expense.id && a.userId === share.user)
+					.map((a) => a.settlementId);
+				if (related.length > 0) {
+					group.settlementIds[share.user] = [
+						...new Set([...(group.settlementIds[share.user] ?? []), ...related])
+					];
+				}
 			}
 		}
 		return Object.entries(map)
@@ -101,6 +129,7 @@
 						userId,
 						cents,
 						settled: cents > 0 && (group.covered[userId] ?? 0) >= cents,
+						settlementIds: group.settlementIds[userId] ?? [],
 						remaining: group.remaining[userId] ?? []
 					}));
 				return {
@@ -164,7 +193,16 @@
 									></span>
 								</span>
 								<span class="num">{formatCents(share.cents, currency)}</span>
-								{#if !share.settled && share.remaining.length > 0 && onreimburse}
+								{#if share.settlementIds.length > 0 && onunreimburse}
+									<button
+										class="mini undo"
+										title="Annuler le remboursement"
+										aria-label="Annuler le remboursement de {memberName(byId.get(share.userId))}"
+										onclick={() => onunreimburse(share.settlementIds)}
+									>
+										↺
+									</button>
+								{:else if !share.settled && share.remaining.length > 0 && onreimburse}
 									<button
 										class="mini"
 										title="Enregistrer le remboursement de cette part"
@@ -300,6 +338,13 @@
 	}
 	.mini:hover {
 		background: var(--accent);
+		color: #fff;
+	}
+	.mini.undo {
+		color: var(--muted);
+	}
+	.mini.undo:hover {
+		background: var(--danger);
 		color: #fff;
 	}
 	.mini-space {

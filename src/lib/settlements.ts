@@ -20,18 +20,24 @@ export interface SettlementRef {
 	expenseId?: string;
 }
 
+export interface SettlementAllocation {
+	settlementId: string;
+	expenseId: string;
+	userId: string;
+	cents: number;
+}
+
 /**
- * Couverture des parts par les remboursements déjà enregistrés.
- * Un remboursement est affecté aux dettes réelles : part d'un participant envers
- * le payeur de la dépense, de la dette la plus ancienne à la plus récente.
+ * Détaille l'affectation des remboursements aux dettes réelles (part d'un
+ * participant envers le payeur d'une dépense), de la dette la plus ancienne à
+ * la plus récente, en respectant la dépense ciblée si elle est renseignée.
  * Les remboursements qui ne correspondent à aucune dette restent non alloués.
- * Retourne une Map `${expenseId}:${userId}` → centimes remboursés.
  */
-export function allocateSettlements(
+export function allocateSettlementDetails(
 	expenses: ExpenseRef[],
 	shares: ShareRef[],
 	settlements: SettlementRef[]
-): Map<string, number> {
+): SettlementAllocation[] {
 	const debts = expenses
 		.flatMap((expense) =>
 			shares
@@ -48,7 +54,7 @@ export function allocateSettlements(
 		.sort((a, b) => a.date.localeCompare(b.date));
 
 	const remaining = debts.map((debt) => debt.cents);
-	const covered = new Map<string, number>();
+	const allocations: SettlementAllocation[] = [];
 
 	for (const settlement of [...settlements].sort((a, b) => a.date.localeCompare(b.date))) {
 		let amount = settlement.amountCents;
@@ -60,9 +66,30 @@ export function allocateSettlements(
 			const take = Math.min(remaining[i], amount);
 			remaining[i] -= take;
 			amount -= take;
-			const key = `${debt.expenseId}:${debt.debtor}`;
-			covered.set(key, (covered.get(key) ?? 0) + take);
+			allocations.push({
+				settlementId: settlement.id,
+				expenseId: debt.expenseId,
+				userId: debt.debtor,
+				cents: take
+			});
 		}
+	}
+	return allocations;
+}
+
+/**
+ * Couverture des parts par les remboursements déjà enregistrés.
+ * Retourne une Map `${expenseId}:${userId}` → centimes remboursés.
+ */
+export function allocateSettlements(
+	expenses: ExpenseRef[],
+	shares: ShareRef[],
+	settlements: SettlementRef[]
+): Map<string, number> {
+	const covered = new Map<string, number>();
+	for (const allocation of allocateSettlementDetails(expenses, shares, settlements)) {
+		const key = `${allocation.expenseId}:${allocation.userId}`;
+		covered.set(key, (covered.get(key) ?? 0) + allocation.cents);
 	}
 	return covered;
 }

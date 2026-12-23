@@ -96,6 +96,21 @@
 		}
 	}
 
+	/** Annule (supprime) les remboursements liés à une part, après confirmation. */
+	async function unreimburse(settlementIds: string[]) {
+		const message =
+			settlementIds.length > 1
+				? `Annuler les ${settlementIds.length} remboursements liés à cette part ?`
+				: 'Annuler ce remboursement ?';
+		if (!confirm(message)) return;
+		try {
+			for (const id of settlementIds) await pb.collection('settlements').delete(id);
+			await load();
+		} catch {
+			alert('Suppression refusée.');
+		}
+	}
+
 	function signed(cents: number, currency: string): string {
 		const formatted = formatCents(Math.abs(cents), currency);
 		if (cents > 0) return '+' + formatted;
@@ -288,6 +303,7 @@
 		{members}
 		currency={group.currency}
 		onreimburse={reimburse}
+		onunreimburse={unreimburse}
 	/>
 
 	<section class="card">

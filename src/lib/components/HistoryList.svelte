@@ -12,7 +12,8 @@
 		currency,
 		currentUserId,
 		ownerId,
-		onchanged
+		onchanged,
+		onedit
 	}: {
 		expenses: Expense[];
 		shares: ExpenseShare[];
@@ -22,6 +23,7 @@
 		currentUserId: string;
 		ownerId: string;
 		onchanged: () => void;
+		onedit?: (expense: Expense) => void;
 	} = $props();
 
 	const byId = $derived(new Map(members.map((m) => [m.id, m])));
@@ -118,6 +120,15 @@
 							</div>
 						</div>
 						{#if canDeleteExpense(entry.expense)}
+							{#if onedit}
+								<button
+									class="btn secondary icon"
+									title="Modifier"
+									onclick={() => onedit?.(entry.expense)}
+								>
+									✎
+								</button>
+							{/if}
 							<button
 								class="btn danger icon"
 								title="Supprimer"
