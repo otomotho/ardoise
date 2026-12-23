@@ -10,6 +10,7 @@
 	import TransferList from '#lib/components/TransferList.svelte';
 	import { auth, initAuth } from '#lib/auth.svelte.ts';
 	import { balanceBreakdown } from '#lib/balances.ts';
+	import { directTransfers } from '#lib/direct.ts';
 	import { loadGroupData, toLedger, type GroupData } from '#lib/group-data.ts';
 	import { formatCents } from '#lib/money.ts';
 	import { pb } from '#lib/pocketbase.ts';
@@ -32,6 +33,9 @@
 	const balances = $derived(new Map([...breakdown].map(([id, d]) => [id, d.netCents])));
 	const myDetail = $derived(auth.user ? breakdown.get(auth.user.id) : undefined);
 	const transfers = $derived(simplifyDebts(balances));
+	const directs = $derived(
+		directTransfers(data ? toLedger(data) : { expenses: [], settlements: [] })
+	);
 	const totals = $derived({
 		spent: (data?.expenses ?? []).reduce((sum, e) => sum + e.amount_group_cents, 0),
 		expenses: data?.expenses.length ?? 0,
@@ -188,7 +192,7 @@
 		</div>
 		<div class="stack">
 			<BalanceList {members} {balances} currency={group.currency} />
-			<TransferList {transfers} {members} currency={group.currency} onpaid={markPaid} />
+			<TransferList {transfers} {directs} {members} currency={group.currency} onpaid={markPaid} />
 		</div>
 	</div>
 {/if}

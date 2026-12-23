@@ -7,33 +7,53 @@
 
 	let {
 		transfers,
+		directs,
 		members,
 		currency,
 		onpaid
 	}: {
 		transfers: Transfer[];
+		directs: Transfer[];
 		members: User[];
 		currency: string;
 		onpaid: (transfer: Transfer) => Promise<void>;
 	} = $props();
 
 	const byId = $derived(new Map(members.map((m) => [m.id, m])));
+	let mode = $state<'direct' | 'simplified'>('direct');
+	const shown = $derived(mode === 'direct' ? directs : transfers);
 </script>
 
 <section class="card">
 	<div class="head">
 		<h2>Qui rembourse qui</h2>
-		{#if transfers.length > 0}
-			<span class="pill">{transfers.length} virement{transfers.length > 1 ? 's' : ''}</span>
+		{#if shown.length > 0}
+			<span class="pill">{shown.length} virement{shown.length > 1 ? 's' : ''}</span>
 		{/if}
 	</div>
-	{#if transfers.length === 0}
+	<div class="modes" role="group" aria-label="Mode de remboursement">
+		<button
+			class="mode {mode === 'direct' ? 'active' : ''}"
+			onclick={() => (mode = 'direct')}
+			title="Chacun rembourse les personnes qui ont réellement avancé pour lui"
+		>
+			Direct
+		</button>
+		<button
+			class="mode {mode === 'simplified' ? 'active' : ''}"
+			onclick={() => (mode = 'simplified')}
+			title="Regroupe les dettes pour réduire le nombre de virements"
+		>
+			Simplifié
+		</button>
+	</div>
+	{#if shown.length === 0}
 		<p class="done">
 			<span class="check">✓</span> Tout est réglé, personne ne doit rien.
 		</p>
 	{:else}
 		<ul class="rows">
-			{#each transfers as transfer (transfer.from + transfer.to + transfer.amountCents)}
+			{#each shown as transfer (transfer.from + transfer.to + transfer.amountCents)}
 				<li>
 					<span class="who">
 						<Avatar user={byId.get(transfer.from)} size="sm" />
@@ -53,8 +73,9 @@
 			{/each}
 		</ul>
 		<p class="muted small">
-			Calculé sur l'ensemble du groupe, détentes simplifiées. Ça ne correspond pas forcément à une
-			dépense précise.
+			{mode === 'direct'
+				? 'Direct : chacun ne rembourse que les personnes qui ont réellement avancé pour lui.'
+				: 'Simplifié : les dettes sont regroupées pour réduire le nombre de virements, ce qui peut faire payer quelqu’un qui n’a rien avancé pour toi.'}
 		</p>
 	{/if}
 </section>
@@ -68,6 +89,33 @@
 		align-items: baseline;
 		justify-content: space-between;
 		gap: 0.5rem;
+	}
+	.modes {
+		display: inline-flex;
+		background: var(--bg);
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		padding: 2px;
+		margin: 0.4rem 0 0.2rem;
+	}
+	.mode {
+		border: none;
+		background: transparent;
+		color: var(--muted);
+		font-size: 0.8rem;
+		font-weight: 600;
+		padding: 0.2rem 0.75rem;
+		border-radius: 999px;
+		cursor: pointer;
+	}
+	.mode.active {
+		background: var(--accent);
+		color: #fff;
+	}
+	@media (prefers-color-scheme: dark) {
+		.mode.active {
+			color: #10120f;
+		}
 	}
 	h2 {
 		font-size: 1.05rem;
