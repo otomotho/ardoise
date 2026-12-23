@@ -1,0 +1,16 @@
+node_modules
+.svelte-kit
+build
+.git
+.github
+.worktrees
+worktrees
+backend/pb_data
+backend/pb_public
+backend/pocketbase
+backend/pb.zip
+backend/CHANGELOG.md
+backend/LICENSE.md
+.env
+.env.*
+!.env.example

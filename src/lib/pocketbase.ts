@@ -2,7 +2,10 @@ import PocketBase from 'pocketbase';
 import { PUBLIC_POCKETBASE_URL } from '$app/env/public';
 import type { User } from './types';
 
-export const pb = new PocketBase(PUBLIC_POCKETBASE_URL);
+export const pb = new PocketBase(
+	PUBLIC_POCKETBASE_URL ||
+		(typeof location !== 'undefined' ? location.origin : 'http://127.0.0.1:8090')
+);
 
 /** Nom affichable d'un membre : nom saisi, sinon email, sinon fallback. */
 export function memberName(user?: User | null): string {

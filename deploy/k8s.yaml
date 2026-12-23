@@ -1,0 +1,81 @@
+# Déploiement Kubernetes pour Ardoise.
+# Image publiée par la CI : ghcr.io/otomotho/ardoise:latest
+# Adapter namespace, host et stockage à ton cluster.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ardoise-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ardoise
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ardoise
+  template:
+    metadata:
+      labels:
+        app: ardoise
+    spec:
+      containers:
+        - name: ardoise
+          image: ghcr.io/otomotho/ardoise:latest
+          ports:
+            - containerPort: 8090
+          volumeMounts:
+            - name: data
+              mountPath: /pb/pb_data
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8090
+            initialDelaySeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: ardoise-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ardoise
+spec:
+  selector:
+    app: ardoise
+  ports:
+    - port: 80
+      targetPort: 8090
+---
+# Optionnel : Ingress (adapter le host et le class d'ingress).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ardoise
+spec:
+  rules:
+    - host: ardoise.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ardoise
+                port:
+                  number: 80
