@@ -1,54 +1,83 @@
 <script lang="ts">
 	import { formatCents } from '#lib/money.ts';
 	import { memberName } from '#lib/pocketbase.ts';
-	import type { Expense, ExpenseShare, User } from '#lib/types.ts';
+	import { allocateSettlements } from '#lib/settlements.ts';
+	import type { Expense, ExpenseShare, Settlement, User } from '#lib/types.ts';
 	import { memberColor } from '#lib/ui.ts';
 	import Avatar from './Avatar.svelte';
 
 	let {
 		expenses,
 		shares,
+		settlements = [],
 		members,
 		currency
 	}: {
 		expenses: Expense[];
 		shares: ExpenseShare[];
+		settlements?: Settlement[];
 		members: User[];
 		currency: string;
 	} = $props();
 
 	const byId = $derived(new Map(members.map((m) => [m.id, m])));
 
+	/** Remboursements déjà alloués aux dettes réelles, par `${expenseId}:${userId}`. */
+	const coverage = $derived(
+		allocateSettlements(
+			expenses.map((e) => ({ id: e.id, paidBy: e.paid_by, date: e.date })),
+			shares.map((s) => ({ expenseId: s.expense, userId: s.user, shareCents: s.share_cents })),
+			settlements.map((s) => ({
+				id: s.id,
+				from: s.from,
+				to: s.to,
+				amountCents: s.amount_cents,
+				date: s.date
+			}))
+		)
+	);
+
 	interface GiftGroup {
 		label: string;
 		isOther: boolean;
 		totalCents: number;
 		expenses: Expense[];
-		shares: { userId: string; cents: number }[];
+		shares: { userId: string; cents: number; settled: boolean }[];
 		maxShareCents: number;
 	}
 
 	const groups = $derived.by<GiftGroup[]>(() => {
 		const map: Record<
 			string,
-			{ totalCents: number; expenses: Expense[]; shares: Record<string, number> }
+			{
+				totalCents: number;
+				expenses: Expense[];
+				shares: Record<string, number>;
+				covered: Record<string, number>;
+			}
 		> = {};
 		for (const expense of expenses) {
 			const label = expense.gift_for?.trim() || 'Hors cadeaux';
-			map[label] ??= { totalCents: 0, expenses: [], shares: {} };
+			map[label] ??= { totalCents: 0, expenses: [], shares: {}, covered: {} };
 			const group = map[label];
 			group.totalCents += expense.amount_group_cents;
 			group.expenses.push(expense);
 			for (const share of shares) {
 				if (share.expense !== expense.id) continue;
 				group.shares[share.user] = (group.shares[share.user] ?? 0) + share.share_cents;
+				group.covered[share.user] =
+					(group.covered[share.user] ?? 0) + (coverage.get(`${expense.id}:${share.user}`) ?? 0);
 			}
 		}
 		return Object.entries(map)
 			.map(([label, group]) => {
 				const sorted = Object.entries(group.shares)
 					.sort((a, b) => b[1] - a[1])
-					.map(([userId, cents]) => ({ userId, cents }));
+					.map(([userId, cents]) => ({
+						userId,
+						cents,
+						settled: cents > 0 && (group.covered[userId] ?? 0) >= cents
+					}));
 				return {
 					label,
 					isOther: label === 'Hors cadeaux',
@@ -97,7 +126,10 @@
 					<div class="shares">
 						<span class="shares-title muted">Parts</span>
 						{#each group.shares as share (share.userId)}
-							<div class="share">
+							<div
+								class="share {share.settled ? 'settled' : ''}"
+								title={share.settled ? 'Déjà remboursé' : undefined}
+							>
 								<Avatar user={byId.get(share.userId)} size="sm" />
 								<span class="who">{memberName(byId.get(share.userId))}</span>
 								<span class="bar" aria-hidden="true">
@@ -213,6 +245,15 @@
 		align-items: center;
 		gap: 0.4rem;
 		font-size: 0.8rem;
+	}
+	.share.settled {
+		opacity: 0.5;
+	}
+	.share.settled .num {
+		text-decoration: line-through;
+	}
+	.share.settled .bar {
+		filter: grayscale(1);
 	}
 	.who {
 		overflow: hidden;
