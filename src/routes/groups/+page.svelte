@@ -71,6 +71,31 @@
 			error = 'Seul le propriétaire peut désarchiver ce groupe.';
 		}
 	}
+
+	async function archive(group: Group) {
+		if (!confirm(`Archiver « ${group.name} » ? Il restera consultable dans les archives.`)) return;
+		try {
+			await pb.collection('groups').update(group.id, { archived: true });
+			await load();
+		} catch {
+			error = "Impossible d'archiver le groupe.";
+		}
+	}
+
+	async function remove(group: Group) {
+		if (
+			!confirm(
+				`Supprimer définitivement « ${group.name} » et toutes ses dépenses ? Cette action est irréversible.`
+			)
+		)
+			return;
+		try {
+			await pb.collection('groups').delete(group.id);
+			await load();
+		} catch {
+			error = 'Impossible de supprimer le groupe.';
+		}
+	}
 </script>
 
 <svelte:head>
@@ -121,13 +146,31 @@
 			</div>
 		{:else}
 			{#each activeGroups as group (group.id)}
-				<a class="card group-card" href={resolve('/groups/[id]', { id: group.id })}>
+				<div class="card group-card">
 					<div class="row">
-						<h2 class="h2">{group.name}</h2>
-						<span class="spacer"></span>
+						<a class="name" href={resolve('/groups/[id]', { id: group.id })}>{group.name}</a>
 						<span class="pill">{group.currency}</span>
+						<span class="spacer"></span>
+						{#if group.owner === auth.user?.id}
+							<button
+								class="act"
+								title="Archiver"
+								aria-label="Archiver {group.name}"
+								onclick={() => archive(group)}
+							>
+								▣
+							</button>
+							<button
+								class="act danger"
+								title="Supprimer"
+								aria-label="Supprimer {group.name}"
+								onclick={() => remove(group)}
+							>
+								✕
+							</button>
+						{/if}
 					</div>
-					<div class="row meta">
+					<a class="meta row" href={resolve('/groups/[id]', { id: group.id })}>
 						{#each group.expand?.members ?? [] as member (member.id)}
 							<span class="avatar" title={memberName(member)}>
 								{initials(member)}
@@ -139,8 +182,8 @@
 								? 's'
 								: ''}
 						</span>
-					</div>
-				</a>
+					</a>
+				</div>
 			{/each}
 			{#if activeGroups.length === 0}
 				<p class="muted small">Aucun groupe actif.</p>
@@ -154,11 +197,19 @@
 						<div class="card group-card archived">
 							<div class="row">
 								<a class="name" href={resolve('/groups/[id]', { id: group.id })}>{group.name}</a>
-								<span class="spacer"></span>
 								<span class="pill muted-pill">Archivé</span>
+								<span class="spacer"></span>
 								{#if group.owner === auth.user?.id}
 									<button class="btn secondary small-btn" onclick={() => unarchive(group)}>
 										Désarchiver
+									</button>
+									<button
+										class="act danger"
+										title="Supprimer"
+										aria-label="Supprimer {group.name}"
+										onclick={() => remove(group)}
+									>
+										✕
 									</button>
 								{/if}
 							</div>
@@ -196,6 +247,46 @@
 			transform 0.12s ease,
 			border-color 0.12s ease;
 	}
+	.name {
+		font-weight: 600;
+		font-size: 1.05rem;
+		color: var(--text);
+		text-decoration: none;
+	}
+	.name:hover {
+		color: var(--accent);
+	}
+	.meta {
+		margin-top: 0.5rem;
+		text-decoration: none;
+		color: inherit;
+	}
+	.act {
+		width: 1.9rem;
+		height: 1.9rem;
+		border-radius: 8px;
+		border: 1px solid var(--border);
+		background: var(--bg);
+		color: var(--muted);
+		font-size: 0.85rem;
+		cursor: pointer;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.act:hover {
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+	.act.danger:hover {
+		border-color: var(--danger);
+		color: var(--danger);
+	}
+	.muted-pill {
+		background: var(--bg);
+		color: var(--muted);
+		border: 1px solid var(--border);
+	}
 	.group-card:hover {
 		transform: translateY(-1px);
 		border-color: var(--accent);
@@ -207,11 +298,6 @@
 		font-weight: 600;
 		color: var(--text);
 		text-decoration: none;
-	}
-	.muted-pill {
-		background: var(--bg);
-		color: var(--muted);
-		border: 1px solid var(--border);
 	}
 	.toggle {
 		justify-self: start;
