@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatCents } from '#lib/money.ts';
-	import { initials, memberName, pb } from '#lib/pocketbase.ts';
+	import { memberName, pb } from '#lib/pocketbase.ts';
+	import Avatar from './Avatar.svelte';
 	import type { Expense, ExpenseShare, Settlement, User } from '#lib/types.ts';
 
 	let {
@@ -82,9 +83,7 @@
 			{#each entries as entry (entry.kind + (entry.kind === 'expense' ? entry.expense.id : entry.settlement.id))}
 				{#if entry.kind === 'expense'}
 					<li>
-						<span class="avatar">
-							{initials(byId.get(entry.expense.paid_by))}
-						</span>
+						<Avatar user={byId.get(entry.expense.paid_by)} size="sm" />
 						<div class="entry">
 							<div class="line">
 								<strong>{entry.expense.description}</strong>

@@ -3,6 +3,8 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import SplitBars from '#lib/components/SplitBars.svelte';
 	import { auth, initAuth } from '#lib/auth.svelte.ts';
 	import { balanceBreakdown, type BalanceDetail } from '#lib/balances.ts';
 	import { loadGroupData, toLedger, type GroupData } from '#lib/group-data.ts';
@@ -147,7 +149,7 @@
 						<tr>
 							<td>
 								<span class="member">
-									<span class="avatar">{initials(member)}</span>
+									<Avatar user={member} size="sm" />
 									{memberName(member)}
 								</span>
 							</td>
@@ -206,6 +208,8 @@
 		</div>
 	</section>
 
+	<SplitBars {members} {breakdown} currency={group.currency} />
+
 	<section class="card">
 		<h2>Calcul des remboursements</h2>
 		{#if steps.length === 0}
@@ -216,10 +220,12 @@
 					<li class="step">
 						<div class="step-head">
 							<span class="step-num">{index + 1}</span>
+							<Avatar user={debtor} size="sm" />
 							<strong>{memberName(debtor)}</strong>
 							<span class="muted">verse</span>
 							<strong>{formatCents(step.amountCents, group.currency)}</strong>
 							<span class="muted">à</span>
+							<Avatar user={creditor} size="sm" />
 							<strong>{memberName(creditor)}</strong>
 						</div>
 						<div class="step-detail">
@@ -269,7 +275,7 @@
 								})}
 							</td>
 							<td>{expense.description}</td>
-							<td>{initials(members.find((m) => m.id === expense.paid_by))}</td>
+							<td><Avatar user={members.find((m) => m.id === expense.paid_by)} size="sm" /></td>
 							<td class="num">
 								{formatCents(expense.amount_group_cents, group.currency)}
 								{#if expense.currency !== group.currency}
@@ -384,11 +390,6 @@
 		align-items: center;
 		gap: 0.4rem;
 		white-space: nowrap;
-	}
-	.avatar {
-		width: 1.5rem;
-		height: 1.5rem;
-		font-size: 0.65rem;
 	}
 	.steps {
 		list-style: none;
