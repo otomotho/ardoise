@@ -1,0 +1,174 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { auth } from '#lib/auth.svelte.ts';
+	import { generateInviteCode, memberName, pb } from '#lib/pocketbase.ts';
+	import type { Group } from '#lib/types.ts';
+
+	const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'JPY', 'MAD', 'TND', 'SEK', 'NOK', 'PLN'];
+
+	let groups = $state<Group[]>([]);
+	let loading = $state(true);
+	let error = $state('');
+	let name = $state('');
+	let currency = $state('EUR');
+	let creating = $state(false);
+
+	onMount(async () => {
+		if (!auth.user) {
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- query string ajoutée à une route résolue
+			void goto(resolve('/login') + '?redirect=/groups');
+			return;
+		}
+		await load();
+	});
+
+	async function load() {
+		loading = true;
+		try {
+			groups = await pb.collection('groups').getFullList<Group>({
+				expand: 'members'
+			});
+			groups.sort((a, b) => b.created.localeCompare(a.created));
+		} catch {
+			error = 'Impossible de charger les groupes.';
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function createGroup(event: SubmitEvent) {
+		event.preventDefault();
+		if (!auth.user || !name.trim()) return;
+		creating = true;
+		error = '';
+		try {
+			const group = await pb.collection('groups').create<Group>({
+				name: name.trim(),
+				owner: auth.user.id,
+				members: [auth.user.id],
+				currency,
+				invite_code: generateInviteCode()
+			});
+			void goto(resolve('/groups/[id]', { id: group.id }));
+		} catch {
+			error = 'Impossible de créer le groupe.';
+			creating = false;
+		}
+	}
+</script>
+
+<svelte:head>
+	<title>Mes groupes · Ardoise</title>
+</svelte:head>
+
+<div class="head">
+	<div>
+		<h1>Mes groupes</h1>
+		<p class="muted small">Voyages, colocs, dîners : un groupe par pot commun.</p>
+	</div>
+</div>
+
+{#if error}<p class="error">{error}</p>{/if}
+
+<div class="grid">
+	<aside class="card">
+		<h2 class="h2">Nouveau groupe</h2>
+		<form onsubmit={createGroup}>
+			<div class="field">
+				<label for="group-name">Nom</label>
+				<input id="group-name" placeholder="Week-end à Lyon" bind:value={name} required />
+			</div>
+			<div class="field">
+				<label for="group-currency">Devise de référence</label>
+				<select id="group-currency" bind:value={currency}>
+					{#each CURRENCIES as c (c)}
+						<option value={c}>{c}</option>
+					{/each}
+				</select>
+			</div>
+			<button class="btn" type="submit" disabled={creating}>
+				{creating ? 'Création…' : 'Créer le groupe'}
+			</button>
+		</form>
+	</aside>
+
+	<section class="stack">
+		{#if loading}
+			<p class="muted">Chargement…</p>
+		{:else if groups.length === 0}
+			<div class="card empty">
+				<p>Aucun groupe pour l'instant.</p>
+				<p class="muted small">
+					Créez-en un à gauche, ou rejoignez-en un avec un code d'invitation.
+				</p>
+				<a class="btn secondary" href={resolve('/join')}>Rejoindre un groupe</a>
+			</div>
+		{:else}
+			{#each groups as group (group.id)}
+				<a class="card group-card" href={resolve('/groups/[id]', { id: group.id })}>
+					<div class="row">
+						<h2 class="h2">{group.name}</h2>
+						<span class="spacer"></span>
+						<span class="pill">{group.currency}</span>
+					</div>
+					<div class="row meta">
+						{#each group.expand?.members ?? [] as member (member.id)}
+							<span class="avatar" title={memberName(member)}>
+								{memberName(member).slice(0, 2).toUpperCase()}
+							</span>
+						{/each}
+						<span class="muted small">
+							{group.expand?.members?.length ?? group.members.length} membre{(group.expand?.members
+								?.length ?? group.members.length) > 1
+								? 's'
+								: ''}
+						</span>
+					</div>
+				</a>
+			{/each}
+		{/if}
+	</section>
+</div>
+
+<style>
+	.head {
+		margin-bottom: 1.25rem;
+	}
+	.grid {
+		display: grid;
+		gap: 1rem;
+		grid-template-columns: 1fr;
+		align-items: start;
+	}
+	@media (min-width: 760px) {
+		.grid {
+			grid-template-columns: 300px 1fr;
+		}
+	}
+	.h2 {
+		font-size: 1.05rem;
+	}
+	.group-card {
+		display: block;
+		color: inherit;
+		text-decoration: none;
+		transition:
+			transform 0.12s ease,
+			border-color 0.12s ease;
+	}
+	.group-card:hover {
+		transform: translateY(-1px);
+		border-color: var(--accent);
+	}
+	.meta {
+		margin-top: 0.5rem;
+	}
+	.empty {
+		text-align: center;
+	}
+	.empty .btn {
+		margin-top: 0.75rem;
+	}
+</style>

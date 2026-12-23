@@ -1,0 +1,38 @@
+node_modules
+
+# Output
+.output
+.vercel
+.netlify
+.wrangler
+.cloudflare
+/.svelte-kit
+/build
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*
+!.env.example
+!.env.test
+
+# Vite
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+
+# PocketBase
+backend/pb_data/
+backend/pocketbase
+backend/pb.zip
+backend/CHANGELOG.md
+backend/LICENSE.md
+
+# Worktrees
+.worktrees/
+worktrees/
+
+# Tauri (plus tard)
+src-tauri/target/
