@@ -8,7 +8,7 @@
 	let { group, members, oncreated }: { group: Group; members: User[]; oncreated: () => void } =
 		$props();
 
-	const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'JPY', 'MAD', 'TND', 'SEK', 'NOK', 'PLN'];
+	const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'MAD', 'SEK', 'NOK', 'PLN'];
 
 	let open = $state(false);
 	let description = $state('');
@@ -16,7 +16,7 @@
 	// svelte-ignore state_referenced_locally
 	// Initialisation volontaire : la devise et les participants par défaut sont figés à l'ouverture.
 	let currency = $state(group.currency);
-	let exchangeRate = $state('1');
+	let exchangeRate = $state('');
 	let paidBy = $state(auth.user?.id ?? '');
 	let date = $state(new Date().toISOString().slice(0, 10));
 	// svelte-ignore state_referenced_locally
@@ -27,9 +27,10 @@
 	let errors = $state<string[]>([]);
 	let saving = $state(false);
 
-	const amountCents = $derived(toCents(amount) || 0);
+	// Borné à zéro : un montant ou un taux négatif est refusé par la validation, jamais rendu.
+	const amountCents = $derived(Math.max(0, toCents(amount) || 0));
 	const rate = $derived(
-		currency === group.currency ? 1 : Number(exchangeRate.replace(',', '.')) || 0
+		currency === group.currency ? 1 : Math.max(0, Number(exchangeRate.replace(',', '.')) || 0)
 	);
 	const amountGroupCents = $derived(convertCents(amountCents, rate));
 	const equalShares = $derived(
@@ -51,7 +52,7 @@
 		description = '';
 		amount = '';
 		currency = group.currency;
-		exchangeRate = '1';
+		exchangeRate = '';
 		paidBy = auth.user?.id ?? '';
 		date = new Date().toISOString().slice(0, 10);
 		participants = members.map((m) => m.id);
@@ -94,7 +95,7 @@
 				exchange_rate: rate,
 				amount_group_cents: amountGroupCents,
 				paid_by: paidBy,
-				date: new Date(date).toISOString(),
+				date: new Date(date + 'T12:00:00').toISOString(),
 				split_mode: splitMode,
 				created_by: auth.user.id
 			});

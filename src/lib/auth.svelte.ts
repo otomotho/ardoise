@@ -11,16 +11,21 @@ pb.authStore.onChange(() => {
 	auth.user = pb.authStore.record as User | null;
 });
 
-/** Valide le token persisté au démarrage. */
-export async function initAuth(): Promise<void> {
-	if (pb.authStore.isValid) {
-		try {
-			await pb.collection('users').authRefresh();
-		} catch {
-			pb.authStore.clear();
+/** Valide le token persisté au démarrage (idempotent : un seul appel réseau partagé). */
+let initPromise: Promise<void> | null = null;
+
+export function initAuth(): Promise<void> {
+	initPromise ??= (async () => {
+		if (pb.authStore.isValid) {
+			try {
+				await pb.collection('users').authRefresh();
+			} catch {
+				pb.authStore.clear();
+			}
 		}
-	}
-	auth.ready = true;
+		auth.ready = true;
+	})();
+	return initPromise;
 }
 
 export function logout(): void {

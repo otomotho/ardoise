@@ -12,6 +12,8 @@
 2. **Desktop Tauri** : empaqueter le front en app macOS/Windows/Linux, avec un serveur PocketBase
    configurable ; PKGBUILD AUR pour Arch.
 3. **Import Splitwise**.
-4. **Photos de reçus, catégories, dépenses récurrentes**.
-5. **Mode hors-ligne / PWA**.
-6. **Multi-langue (FR/EN)**.
+4. **Simplification optimale des dettes** (algorithme exact pour petits groupes ; le greedy actuel
+   n'est pas garanti minimal).
+5. **Photos de reçus, catégories, dépenses récurrentes**.
+6. **Mode hors-ligne / PWA**.
+7. **Multi-langue (FR/EN)**.

@@ -7,9 +7,9 @@
 	import ExpenseForm from '#lib/components/ExpenseForm.svelte';
 	import HistoryList from '#lib/components/HistoryList.svelte';
 	import TransferList from '#lib/components/TransferList.svelte';
-	import { auth } from '#lib/auth.svelte.ts';
+	import { auth, initAuth } from '#lib/auth.svelte.ts';
 	import { computeBalances } from '#lib/balances.ts';
-	import { memberName, pb } from '#lib/pocketbase.ts';
+	import { initials, memberName, pb } from '#lib/pocketbase.ts';
 	import { simplifyDebts, type Transfer } from '#lib/simplify.ts';
 	import type { Expense, ExpenseShare, Group, Settlement, User } from '#lib/types.ts';
 
@@ -44,6 +44,7 @@
 	);
 
 	onMount(async () => {
+		await initAuth();
 		if (!auth.user) {
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- query string ajoutée à une route résolue
 			void goto(resolve('/login') + '?redirect=' + encodeURIComponent('/groups/' + groupId));
@@ -126,7 +127,7 @@
 		<div class="row members">
 			{#each members as member (member.id)}
 				<span class="avatar" title={memberName(member)}>
-					{memberName(member).slice(0, 2).toUpperCase()}
+					{initials(member)}
 				</span>
 			{/each}
 			<span class="muted small">{members.length} membre{members.length > 1 ? 's' : ''}</span>

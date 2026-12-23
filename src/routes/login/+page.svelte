@@ -16,10 +16,13 @@
 		try {
 			await pb.collection('users').authWithPassword(email, password);
 			const redirect = page.url.searchParams.get('redirect');
-			const target =
-				redirect?.startsWith('/') && !redirect.startsWith('//') ? redirect : resolve('/groups');
+			const target = redirect ? new URL(redirect, location.origin) : null;
+			const safe =
+				target && target.origin === location.origin
+					? target.pathname + target.search
+					: resolve('/groups');
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- redirection post-login vers un chemin interne validé
-			await goto(target);
+			await goto(safe);
 		} catch {
 			error = 'Email ou mot de passe incorrect.';
 		} finally {

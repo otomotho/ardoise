@@ -5,8 +5,9 @@ export interface Transfer {
 }
 
 /**
- * Simplifie les dettes : propose un minimum de virements couvrant tous les soldes.
- * Greedy : les plus gros débiteurs paient les plus gros créanciers.
+ * Simplifie les dettes : propose une solution compacte couvrant tous les soldes.
+ * Heuristique greedy (les plus gros débiteurs paient les plus gros créanciers) :
+ * bonne en pratique mais pas garantie minimale (problème NP-difficile).
  * Garantit la somme exacte (entiers), même en présence d'arrondis.
  */
 export function simplifyDebts(balances: Map<string, number>): Transfer[] {

@@ -35,7 +35,7 @@ describe('simplifyDebts', () => {
 		expect(simplifyDebts(new Map())).toEqual([]);
 	});
 
-	it('minimise le nombre de virements', () => {
+	it('réduit le nombre de virements (cas simple)', () => {
 		const transfers = simplifyDebts(
 			new Map([
 				['a', 50],

@@ -18,3 +18,27 @@ jobs:
       - run: bun run check
       - run: bun test
       - run: bun run build
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Tests d'intégration PocketBase
+        run: |
+          cd backend
+          curl -fsSL -o pb.zip https://ganigeorgiev.com/meta/pocketbase/pocketbase/download/v0.43.3/pocketbase_0.43.3_linux_amd64.zip
+          unzip -o pb.zip
+          rm pb.zip
+          ./pocketbase serve --http=127.0.0.1:8090 &
+          PB_PID=$!
+          trap "kill $PB_PID" EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8090/api/health >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          cd ..
+          bun run test:api

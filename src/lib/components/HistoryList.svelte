@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { formatCents } from '#lib/money.ts';
-	import { memberName, pb } from '#lib/pocketbase.ts';
+	import { initials, memberName, pb } from '#lib/pocketbase.ts';
 	import type { Expense, ExpenseShare, Settlement, User } from '#lib/types.ts';
 
 	let {
@@ -83,7 +83,7 @@
 				{#if entry.kind === 'expense'}
 					<li>
 						<span class="avatar">
-							{memberName(byId.get(entry.expense.paid_by)).slice(0, 2).toUpperCase()}
+							{initials(byId.get(entry.expense.paid_by))}
 						</span>
 						<div class="entry">
 							<div class="line">

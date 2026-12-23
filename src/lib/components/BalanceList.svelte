@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { formatCents } from '#lib/money.ts';
-	import { memberName } from '#lib/pocketbase.ts';
+	import { initials, memberName } from '#lib/pocketbase.ts';
 	import type { User } from '#lib/types.ts';
 
 	let {
@@ -21,7 +21,7 @@
 	<ul class="list">
 		{#each rows as { member, balance } (member.id)}
 			<li>
-				<span class="avatar">{memberName(member).slice(0, 2).toUpperCase()}</span>
+				<span class="avatar">{initials(member)}</span>
 				<span class="name">{memberName(member)}</span>
 				<span class="spacer"></span>
 				{#if balance > 0}

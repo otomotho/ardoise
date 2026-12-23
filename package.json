@@ -17,7 +17,8 @@
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
 		"test:unit": "vitest",
-		"test": "bun run test:unit --run"
+		"test": "bun run test:unit --run",
+		"test:api": "bun run scripts/api-test.ts"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",

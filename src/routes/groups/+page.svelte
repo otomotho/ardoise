@@ -2,8 +2,8 @@
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { auth } from '#lib/auth.svelte.ts';
-	import { generateInviteCode, memberName, pb } from '#lib/pocketbase.ts';
+	import { auth, initAuth } from '#lib/auth.svelte.ts';
+	import { generateInviteCode, initials, memberName, pb } from '#lib/pocketbase.ts';
 	import type { Group } from '#lib/types.ts';
 
 	const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'JPY', 'MAD', 'TND', 'SEK', 'NOK', 'PLN'];
@@ -16,6 +16,7 @@
 	let creating = $state(false);
 
 	onMount(async () => {
+		await initAuth();
 		if (!auth.user) {
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- query string ajoutée à une route résolue
 			void goto(resolve('/login') + '?redirect=/groups');
@@ -116,7 +117,7 @@
 					<div class="row meta">
 						{#each group.expand?.members ?? [] as member (member.id)}
 							<span class="avatar" title={memberName(member)}>
-								{memberName(member).slice(0, 2).toUpperCase()}
+								{initials(member)}
 							</span>
 						{/each}
 						<span class="muted small">
