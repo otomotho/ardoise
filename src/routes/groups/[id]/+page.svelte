@@ -89,6 +89,33 @@
 		setTimeout(() => (copied = false), 1500);
 	}
 
+	async function archiveGroup() {
+		if (!group) return;
+		if (!confirm(`Archiver « ${group.name} » ? Il restera consultable dans les archives.`)) return;
+		try {
+			await pb.collection('groups').update(group.id, { archived: true });
+			void goto(resolve('/groups'));
+		} catch {
+			alert("Impossible d'archiver le groupe.");
+		}
+	}
+
+	async function deleteGroup() {
+		if (!group) return;
+		if (
+			!confirm(
+				`Supprimer définitivement « ${group.name} » et toutes ses dépenses ? Cette action est irréversible.`
+			)
+		)
+			return;
+		try {
+			await pb.collection('groups').delete(group.id);
+			void goto(resolve('/groups'));
+		} catch {
+			alert('Impossible de supprimer le groupe.');
+		}
+	}
+
 	function startEdit(expense: Expense) {
 		editing = {
 			expense,
@@ -134,7 +161,20 @@
 				<Avatar user={member} size="sm" />
 			{/each}
 			<span class="muted small">{members.length} membre{members.length > 1 ? 's' : ''}</span>
+			{#if group.archived}
+				<span class="pill muted-pill">Archivé</span>
+			{/if}
 		</div>
+		{#if group.owner === auth.user?.id}
+			<div class="row actions">
+				{#if !group.archived}
+					<button class="btn secondary small-btn" onclick={archiveGroup}>
+						Archiver le groupe
+					</button>
+				{/if}
+				<button class="btn danger small-btn" onclick={deleteGroup}>Supprimer le groupe</button>
+			</div>
+		{/if}
 	</header>
 
 	{#if myDetail}
@@ -213,6 +253,15 @@
 	}
 	.members {
 		gap: 0.4rem;
+	}
+	.actions {
+		margin-top: 0.6rem;
+		gap: 0.5rem;
+	}
+	.muted-pill {
+		background: var(--bg);
+		color: var(--muted);
+		border: 1px solid var(--border);
 	}
 	.me {
 		display: flex;

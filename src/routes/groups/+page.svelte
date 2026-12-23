@@ -59,6 +59,18 @@
 			creating = false;
 		}
 	}
+	const activeGroups = $derived(groups.filter((group) => !group.archived));
+	const archivedGroups = $derived(groups.filter((group) => group.archived));
+	let showArchived = $state(false);
+
+	async function unarchive(group: Group) {
+		try {
+			await pb.collection('groups').update(group.id, { archived: false });
+			await load();
+		} catch {
+			error = 'Seul le propriétaire peut désarchiver ce groupe.';
+		}
+	}
 </script>
 
 <svelte:head>
@@ -108,7 +120,7 @@
 				<a class="btn secondary" href={resolve('/join')}>Rejoindre un groupe</a>
 			</div>
 		{:else}
-			{#each groups as group (group.id)}
+			{#each activeGroups as group (group.id)}
 				<a class="card group-card" href={resolve('/groups/[id]', { id: group.id })}>
 					<div class="row">
 						<h2 class="h2">{group.name}</h2>
@@ -130,6 +142,30 @@
 					</div>
 				</a>
 			{/each}
+			{#if activeGroups.length === 0}
+				<p class="muted small">Aucun groupe actif.</p>
+			{/if}
+			{#if archivedGroups.length > 0}
+				<button class="btn ghost toggle" onclick={() => (showArchived = !showArchived)}>
+					{showArchived ? 'Masquer' : 'Afficher'} les archives ({archivedGroups.length})
+				</button>
+				{#if showArchived}
+					{#each archivedGroups as group (group.id)}
+						<div class="card group-card archived">
+							<div class="row">
+								<a class="name" href={resolve('/groups/[id]', { id: group.id })}>{group.name}</a>
+								<span class="spacer"></span>
+								<span class="pill muted-pill">Archivé</span>
+								{#if group.owner === auth.user?.id}
+									<button class="btn secondary small-btn" onclick={() => unarchive(group)}>
+										Désarchiver
+									</button>
+								{/if}
+							</div>
+						</div>
+					{/each}
+				{/if}
+			{/if}
 		{/if}
 	</section>
 </div>
@@ -163,6 +199,26 @@
 	.group-card:hover {
 		transform: translateY(-1px);
 		border-color: var(--accent);
+	}
+	.archived {
+		opacity: 0.75;
+	}
+	.archived .name {
+		font-weight: 600;
+		color: var(--text);
+		text-decoration: none;
+	}
+	.muted-pill {
+		background: var(--bg);
+		color: var(--muted);
+		border: 1px solid var(--border);
+	}
+	.toggle {
+		justify-self: start;
+	}
+	.small-btn {
+		padding: 0.2rem 0.6rem;
+		font-size: 0.8rem;
 	}
 	.meta {
 		margin-top: 0.5rem;
